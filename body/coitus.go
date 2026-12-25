@@ -1,21 +1,31 @@
 package main
 
+import (
+	"sync"
+	"time"
+)
+
 func main() {
-	a, b := make(chan struct{}), make(chan struct{})
+	a, b := make(chan time.Duration), make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(2)
 
 	go func() {
-		a <- struct{}{}          
-		for { <-b; a <- struct{}{} }  
-	}()
-
-	go func() {
-		<-a
-		for i := 0; i < 9; i++ {
-			b <- struct{}{}      
-			<-a
+		defer wg.Done()
+		defer close(a)
+		for d := 240 * time.Millisecond; d > 18*time.Millisecond; d -= d / 9 {
+			a <- d
+			<-b
 		}
-		panic("!")               
 	}()
 
-	select {}
+	go func() {
+		defer wg.Done()
+		for d := range a {
+			time.Sleep(d)
+			b <- struct{}{}
+		}
+	}()
+
+	wg.Wait()
 }
